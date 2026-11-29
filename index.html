@@ -16,7 +16,14 @@
     <!-- App shell: three views in one page, mirroring the standalone
          files main.html (menu), game.html (the game) and
          calendar.html (the month calendar). nav.js switches views by
-         hash route: #/ menu, #/game game, #/calendar calendar. -->
+         hash route: #/ menu, #/game game, #/calendar calendar.
+         Why both forms exist: the shell is how the game ships as a
+         single self-contained page, while the standalone files let
+         the same game be hosted as plain separate pages (each with
+         its own URL) on static hosting — both forms load the very
+         same modules under assets/js/, so a rule or fix exists in
+         exactly one place and the two can never drift apart in
+         behaviour, only in how the views are stitched together. -->
 
     <!-- ============ main menu (main.html) ============ -->
     <section id="viewMain">
@@ -85,6 +92,10 @@
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><use href="assets/icons/sprite.svg#person"></use></svg>
             <span id="registerBtnLabel">Register</span>
           </button>
+          <!-- main.js fills this list with textContent only, never
+               innerHTML: a registered name is player-typed text and
+               must render as text, so a name containing markup can
+               never become page markup (see renderRegister) -->
           <p class="player-list hidden" id="playerList"></p>
         </div>
       </main>

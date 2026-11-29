@@ -14,7 +14,12 @@
      Generation draws through one swappable source: Math.random for
      free play, a seeded generator for the Daily puzzle, so a given
      date always deals the same board. withRandomSource swaps it for
-     the duration of one call and always restores the previous one. */
+     the duration of one call and always restores the previous one.
+     WHY the restore sits in a finally: if generation ever threw
+     mid-deal, a seeded source left installed would silently make
+     every later "random" Practice puzzle deterministic too — the
+     same boards in the same order, forever. Restoring in finally
+     means the swap cannot leak, however the call ends. */
   let randomSource = Math.random;
   function seededRandom(seed) {
     let state = seed >>> 0;

@@ -71,6 +71,15 @@
       let seed = dailyKey && Daily ? Daily.seedForKey(dailyKey) : null;
       let puzzle = Puzzle.generate(difficulty, seed);
       if (!puzzle) puzzle = Puzzle.generate(difficulty, seed); // generation is randomized; a second pass virtually always succeeds
+      /* WHY the bail-out: generation depends only on the validated
+         difficulty and the validated date seed — never on hostile
+         stored data — and each attempt already runs hundreds of
+         internal tries, so a double failure is practically
+         impossible. But if it ever happened, building a board from
+         a null puzzle would throw and leave the page broken; the
+         safe failure is to return here and leave the current round
+         (if any) exactly as it was. */
+      if (!puzzle) return;
       if (state) stopTimer();
       state = freshState(difficulty, puzzle, Puzzle.buildBoard(puzzle), dailyKey);
       endKind = null;
@@ -89,6 +98,15 @@
       state.tiles.forEach(function (tile) { tile.used = false; });
       state.tiles.sort(function (a, b) { return a.orig - b.orig; });
     }
+    /* WHY the same arrangement, never a re-deal: "Try again"
+       means retry THIS puzzle — the player has seen its givens
+       and crossings and wants another attempt at the board they
+       just failed, not a new unknown one. Re-dealing would also
+       be wrong for a Daily round, whose board is that date's
+       seeded board by definition. So only the play state resets
+       (placements, mistakes, hints, time); the puzzle, its
+       givens and its tile set are exactly the ones the round
+       started with. */
     function restartSame() {
       if (!state) return;
       clearBoardCells();
@@ -405,6 +423,11 @@
       if (!state.selected) { advanceSelection(); if (!state.selected) return; }
       let placedKey = state.selected;
       let cell = state.cellMap[placedKey];
+      /* WHY the guard: the selected key is state, not a promise —
+         if it ever names a cell that is not on this board, placing
+         must do nothing rather than throw on a missing cell (the
+         same boundary guard placeTileAt applies to its key). */
+      if (!cell) return;
       if (cell.filled && cell.tileIdx === tileIndex) return;
       pushHistory();
       if (state.badKeys) delete state.badKeys[placedKey];
@@ -414,6 +437,13 @@
     }
     function placeTileAt(tileIndex, targetKey) {
       if (isInputBlocked()) return;
+      /* WHY the guard: this action must defend its own boundary.
+         The drag layer validates the drop target before calling,
+         but a bogus key reaching here unchecked would be stored as
+         the selection and then dereferenced inside placeTile,
+         throwing mid-move. A key that names no cell on this board
+         is simply not a placement: return silently. */
+      if (!state.cellMap[targetKey]) return;
       state.selected = targetKey;
       placeTile(tileIndex);
     }

@@ -81,6 +81,10 @@
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><use href="assets/icons/sprite.svg#person"></use></svg>
             <span id="registerBtnLabel">Register</span>
           </button>
+          <!-- main.js fills this list with textContent only, never
+               innerHTML: a registered name is player-typed text and
+               must render as text, so a name containing markup can
+               never become page markup (see renderRegister) -->
           <p class="player-list hidden" id="playerList"></p>
         </div>
       </main>

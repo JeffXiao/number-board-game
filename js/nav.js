@@ -11,16 +11,29 @@
 (function (global) {
   "use strict";
 
+  const MC = global.MC || (global.MC = {});
+
   const VIEWS = { main: "viewMain", game: "viewGame", calendar: "viewCalendar", tests: "viewTests" };
   const ROUTES = { "": "main", "/": "main", "/game": "game", "/calendar": "calendar", "/tests": "tests" };
 
   let currentView = null;
   let gameBooted = false;
 
-  function routeFromHash() {
-    let path = global.location.hash.replace(/^#/, "");
+  /* the pure route lookup: strip the leading "#", look the path
+     up in the route table, and fall back to the menu for anything
+     unknown — an untrusted hash can name no view outside the
+     table. WHY it is split out of routeFromHash and exposed:
+     the unit tests need to pin the route table (including that
+     fallback) without navigating the page away from the tests
+     view, which reading the live location.hash would do. */
+  function routeForHash(hash) {
+    let path = String(hash == null ? "" : hash).replace(/^#/, "");
     return ROUTES[path] || "main";
   }
+  function routeFromHash() {
+    return routeForHash(global.location.hash);
+  }
+  MC.Nav = Object.freeze({ routeForHash: routeForHash });
 
   function pauseGameIfRunning() {
     /* leaving the game mid-round: tap the game's own pause button

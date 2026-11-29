@@ -1,7 +1,12 @@
 /* 数学十字谜 — i18n module.
    Owns the string tables and the current language. The choice is
    persisted in localStorage (the game's one stored preference) and
-   read back before the first render; English is the default. */
+   read back before the first render; English is the default.
+   WHY read before the first render: this module loads before any
+   view code runs, so the stored choice is already the current
+   language when the page first paints — the player never sees a
+   flash of English that then swaps to Chinese (or the reverse),
+   and no screen ever shows the two languages mixed. */
 (function (global) {
   "use strict";
   const MC = global.MC || (global.MC = {});
@@ -99,6 +104,12 @@
     }
   };
 
+  /* WHY validated at the boundary: the stored value is untrusted
+     (any script or person on the device can write localStorage),
+     so it is only honoured when it names a language table that
+     really exists — anything else, including a plausible-looking
+     code the game has no strings for, falls back to the default
+     instead of leaving the page with no text to render. */
   function readStoredLanguage() {
     try {
       let saved = global.localStorage.getItem(CONFIG.LANG_STORAGE_KEY);
@@ -120,6 +131,13 @@
       currentLanguage = code;
       persistLanguage(code);
       return true;
-    }
+    },
+    /* the raw tables, exposed for the unit tests (assets/js/
+       tests.js) so they can pin key parity between the two
+       languages — every key in one table exists in the other,
+       with the same kind of value — by reading the tables
+       directly instead of switching the player's language back
+       and forth and probing one key at a time */
+    tables: LANGUAGES
   });
 })(window);

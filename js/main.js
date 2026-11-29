@@ -126,7 +126,12 @@
      at the remembered Daily difficulty, and Main starts at the
      remembered practice difficulty. A first visit (or a stored
      value that is no longer a difficulty) falls back to the
-     configured defaults. */
+     configured defaults. WHY each stored value is checked
+     against the real difficulty table before it is used:
+     localStorage is untrusted input — a tampered or stale value
+     (a difficulty the game no longer has) must degrade to the
+     default for that mode, never reach puzzle generation, where
+     an unknown difficulty deals no puzzle at all. */
   function readDifficultyChoices() {
     let choices = { daily: CONFIG.DAILY_DIFFICULTY, practice: CONFIG.DEFAULT_DIFFICULTY };
     try {
@@ -145,6 +150,18 @@
       global.localStorage.setItem(CONFIG.DIFFICULTY_STORAGE_KEY, JSON.stringify(difficultyChoices));
     } catch (error) { /* storage unavailable: the choice lasts for this visit only */ }
   }
+  /* WHY this exposure: the difficulty memory lives in this
+     file's closure, so without a seam the unit tests could only
+     reach it by tapping difficulty buttons and watching whole
+     games re-deal. Exposing the three functions as they are —
+     no restructuring — lets the tests pin the remembered-choice
+     behaviour (defaults, validation, per-mode separation)
+     directly, the same pattern as MC.RegistrationGate below. */
+  MC.DifficultyMemory = Object.freeze({
+    choice: difficultyChoice,
+    read: readDifficultyChoices,
+    save: saveDifficultyChoice
+  });
 
   /* ---------- difficulty ---------- */
   document.querySelectorAll(".difficulties button").forEach(function (button) {
@@ -158,7 +175,16 @@
          in a Daily round it re-deals that date's puzzle at the
          new difficulty and is remembered as the Daily difficulty;
          in Main it starts a fresh practice puzzle and is
-         remembered as the practice difficulty */
+         remembered as the practice difficulty. WHY a re-deal
+         rather than reshaping the round on screen: a difficulty
+         is a property of a whole puzzle — its operators, its
+         number range, its board template — not a display
+         setting, so there is no meaningful way to convert a
+         half-played board; dealing a fresh puzzle at the new
+         difficulty (the same date's seeded puzzle, for Daily)
+         is the only coherent reading of the tap, and saving the
+         choice at the same moment keeps the button state and
+         the remembered preference from ever disagreeing. */
       let dailyKey = game.dailyKey();
       if (dailyKey) {
         saveDifficultyChoice("daily", difficulty);
@@ -279,6 +305,16 @@
     if (cancelBtn) cancelBtn.textContent = i18n.translate("registerCancel");
     let list = element("playerList");
     if (list && MC.Player) {
+      /* WHY textContent, never innerHTML: a player name is text
+         the player typed, and it must reach the page as text
+         only. Built with innerHTML, a name like "<b>x</b>" — or
+         worse, markup carrying a script handler — would be
+         parsed as page markup (the security audit's stored-XSS
+         finding); through textContent the same name simply
+         displays, character for character. This is the one
+         place registered names touch the DOM as a list, and
+         every other name render in the game follows the same
+         rule. */
       if (registered.length) {
         list.textContent = i18n.translate("registeredPlayers") + ": " + registered.join(", ");
         list.classList.remove("hidden");

@@ -152,7 +152,13 @@
       machineState = MACHINE.IDLE;
     }
     /* Called by the board/bank click handlers: true when this click
-       is the tail of a completed drag and must not also act as a tap. */
+       is the tail of a completed drag and must not also act as a tap.
+       WHY consumption by state instead of a boolean cleared by a
+       timer: a timer races the browser — too short and the tail
+       click slips through as a tap (undoing the drop the player
+       just made), too long and it swallows a genuine next tap.
+       The machine's "dropped" state lasts exactly until the one
+       click it exists for arrives, however fast or slow that is. */
     function consumeClick() {
       if (machineState !== MACHINE.DROPPED) return false;
       machineState = MACHINE.IDLE;

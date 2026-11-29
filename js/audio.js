@@ -1,7 +1,14 @@
 /* 数学十字谜 — audio module.
-   Synthesized live with Web Audio — no files. There is no background
-   music: the speaker button on the landing page is the on/off switch for
-   these effects, owned here. Sound is on by default; when off,
+   Synthesized live with Web Audio — no files. WHY synthesized:
+   the sounds are computed from the numbers in CONFIG.AUDIO, so
+   there is nothing to ship, download, cache or fail to load —
+   the chip clack and the win fanfare work offline and can never
+   404, and no audio asset needs licensing. There is no background
+   music: the game only sounds at the two moments feedback helps
+   (a number landing, a board solved), so nothing competes with
+   the player's concentration during play — and the speaker
+   button on the landing page is the on/off switch for these
+   effects, owned here. Sound is on by default; when off,
    placing a number makes no sound and the win jingle stays silent.
      1. playChipSound — the moment a number lands in a cell: two
         quick casino-chip clacks (short filtered noise bursts) plus a

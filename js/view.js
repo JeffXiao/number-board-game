@@ -118,6 +118,16 @@
     }
 
     /* ---------- tile bank ---------- */
+    /* WHY the signature names tiles by id=value, not by id alone:
+       sync() rebuilds the bank only when this signature changes,
+       and a tile's id is just its bank position — two different
+       puzzles can hold entirely different numbers at the same
+       positions. The old id-only signature therefore matched
+       across a re-deal (an Expert "New puzzle" tap), the bank was
+       never rebuilt, and the player was shown the PREVIOUS
+       puzzle's numbers. Pairing each id with its value makes the
+       signature describe what the bank actually displays, so any
+       deal whose numbers differ rebuilds it. */
     function currentBankSignature(s) {
       return s.tiles.map(function (tile) { return tile.id + "=" + tile.value; }).join(",") + ":" + i18n.language();
     }
@@ -127,7 +137,14 @@
       /* bank layout via custom properties, like the board's --cols:
          one row of tiles spanning the full board width when the
          count stays tappable (<= 11), otherwise two balanced rows;
-         --bank-cols-sm caps a row at six tiles on narrow screens */
+         --bank-cols-sm caps a row at six tiles on narrow screens.
+         WHY the bank spans the board's full width and the rows
+         are balanced (ceil of half, never a long row plus a short
+         orphan row): the bank is read against the board above it,
+         so matching its width keeps the two aligned as one
+         playing surface, and even rows keep every tile the same
+         tappable size instead of a few tiles stretching or
+         shrinking to fill a leftover row. */
       let count = s.tiles.length;
       let cols = count > 11 ? Math.ceil(count / 2) : count;
       let smallRows = Math.ceil(count / 6);

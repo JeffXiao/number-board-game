@@ -25,12 +25,28 @@
   function todayKey() { return keyForDate(new Date()); }
   /* zero-padded keys compare correctly as plain strings */
   function isFutureKey(key) { return key > todayKey(); }
+  /* WHY the seed is the date itself (YYYYMMDD as a plain number):
+     it needs no mapping table and no stored state, it is the same
+     on every device and every visit, and anyone reading the code
+     can see which board a date deals. Because the seed is derived
+     from the date alone — never from storage, which a player could
+     edit — the same date always deals the same board, and a Daily
+     board can never be re-rolled into a different one. */
   function seedForKey(key) {
     let date = dateForKey(key);
     if (!date) return 0;
     return date.getFullYear() * 10000 + (date.getMonth() + 1) * 100 + date.getDate();
   }
 
+  /* WHY the stored value is validated at this boundary: localStorage
+     is readable and writable by anything running on the device, so
+     it is untrusted input, not the game's own record. Only entries
+     that parse as real calendar dates (dateForKey round-trips the
+     key) are admitted as finished days — a tampered or corrupted
+     value degrades to "not finished", never to a phantom completed
+     day, and a JSON failure simply starts from an empty set. Every
+     localStorage read in the game follows this same rule: validate
+     at the boundary, fall back to a safe default. */
   function readDone() {
     try {
       let saved = JSON.parse(global.localStorage.getItem(CONFIG.DAILY_STORAGE_KEY) || "[]");

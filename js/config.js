@@ -1,6 +1,16 @@
 /* 数学十字谜 — frozen configuration.
    Every magic number in the game lives here, named once. Modules read
-   these values; nothing else in the codebase hard-codes a tunable. */
+   these values; nothing else in the codebase hard-codes a tunable.
+   WHY frozen, and WHY the caps live here: Object.freeze means no
+   code path — and no tampering from the browser console — can retune
+   a limit mid-game. The caps (GENERATION_ATTEMPTS, GIVENS_ATTEMPTS,
+   EQUATION_TRIES, SOLVER_NODE_LIMIT, HISTORY_LIMIT) are also the
+   game's work bounds: generation, the solver search and the undo
+   history can each only do a fixed, finite amount of work, so no
+   board — and no corrupted or hostile stored state that leads to
+   one — can make the page spin forever or grow memory without
+   limit. A cap that could be raised at runtime would be no bound
+   at all, which is why they sit in the one frozen table. */
 (function (global) {
   "use strict";
   const MC = global.MC || (global.MC = {});

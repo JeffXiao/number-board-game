@@ -136,7 +136,24 @@
   }
   /* Keep the largest valid set of givens found over many shuffled
      passes, so as many equations as possible keep their one given
-     while no equation ever gets two. */
+     while no equation ever gets two. WHY best-of-many instead of
+     one pass: a single greedy pass's yield is shuffle luck — an
+     early pick can block two later equations — so the passes are
+     cheap insurance that nearly every equation keeps its given.
+     WHY crossing cells matter most in that set: a given on a
+     crossing cell anchors two equations at once with the one
+     number both are allowed to share, which is exactly what
+     randomGivens' all-equations-still-free check rewards. The
+     candidate pool is operands only (results filtered out by
+     resultKeysOf), because a prefilled result would hand the
+     player the answer the equation exists to make them work out.
+     WHY an equation may legitimately stay fully blank: forcing a
+     given into every equation could violate the one-given-per-
+     equation constraint — its giveable operand may already be
+     claimed as another equation's one given, or all its operands
+     may be results of crossing equations — so a fully blank
+     equation is the acceptable fallback, solved through its
+     crossings. */
   function pickBlanks(equations) {
     let membership = buildMembership(equations);
     let allKeys = Object.keys(membership);
