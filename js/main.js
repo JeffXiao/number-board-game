@@ -46,7 +46,12 @@
     solver: MC.Solver,
     audio: audio,
     translate: i18n.translate,
-    onDailyWin: function (key) { if (MC.Daily) MC.Daily.markDone(key); }
+    onDailyWin: function (key) { if (MC.Daily) MC.Daily.markDone(key); },
+    /* a Daily round is dealt from the date's seed, which mixes
+       the date with the host this page was served from: the
+       same date deals the same board on this site and a
+       different board on another site */
+    dailySeedForKey: function (key) { return MC.Daily ? MC.Daily.seedForKey(key) : null; }
   });
   const view = MC.createView({
     game: game,
@@ -181,7 +186,9 @@
          number range, its board template — not a display
          setting, so there is no meaningful way to convert a
          half-played board; dealing a fresh puzzle at the new
-         difficulty (the same date's seeded puzzle, for Daily)
+         difficulty (for Daily, that date's seeded board
+         regenerated at the new difficulty — the date and this
+         site still fix it, the difficulty is part of the deal)
          is the only coherent reading of the tap, and saving the
          choice at the same moment keeps the button state and
          the remembered preference from ever disagreeing. */
@@ -444,8 +451,10 @@
      The calendar hands a date key to MC.playDaily; the key waits
      here until the game view is on screen (nav.js calls
      MC.enterGameView when it opens), then deals that date's
-     seeded puzzle at the daily difficulty. A date that is already
-     finished, or still in the future, is never dealt.
+     puzzle at the daily difficulty — the board the date's seed
+     fixes for this site (Dec 1, 2026): the same board on every
+     opening here, a different one on another site. A date that is
+     already finished, or still in the future, is never dealt.
      The menu's Main card likewise hands over a practice request
      (MC.playPractice): entering through Main ALWAYS deals a
      fresh random puzzle at the remembered practice difficulty,
@@ -544,8 +553,9 @@
   };
   if (!element("viewMain")) {
     /* standalone game.html: a ?daily=YYYY-MM-DD link from the
-       standalone calendar page deals that date's puzzle instead
-       of a random one */
+       standalone calendar page deals a Daily round for that
+       date (that date's seeded board for this site, tagged with
+       the date) instead of a practice round */
     let dailyParam = null;
     try { dailyParam = new URLSearchParams(global.location.search).get("daily"); } catch (error) { dailyParam = null; }
     if (dailyParam && MC.Daily && MC.Daily.isPlayable(dailyParam)) pendingDailyKey = dailyParam;

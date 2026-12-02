@@ -16,7 +16,7 @@
     en: {
       title: "Math Crossword", htmlLang: "en", code: "EN", locale: "en-US",
       menuChoose: "Choose a mode",
-      menuDaily: "Daily", menuDailyDesc: "One puzzle a day, on the calendar",
+      menuDaily: "Daily", menuDailyDesc: "One puzzle a day — same board all day here, different on each site",
       menuMain: "Practice", menuMainDesc: "Play anytime, any difficulty",
       register: "Register", registerTitle: "Register",
       registerLabel: "Player name", registerPlaceholder: "Your name",
@@ -61,7 +61,7 @@
     zh: {
       title: "数学十字谜", htmlLang: "zh-CN", code: "中文", locale: "zh-CN",
       menuChoose: "选择模式",
-      menuDaily: "每日", menuDailyDesc: "每天一题，在日历上玩",
+      menuDaily: "每日", menuDailyDesc: "每日一题——本站全天同题，各站不同",
       menuMain: "练习", menuMainDesc: "随时玩，任意难度",
       register: "注册", registerTitle: "注册",
       registerLabel: "玩家名字", registerPlaceholder: "你的名字",

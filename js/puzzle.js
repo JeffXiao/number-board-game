@@ -154,6 +154,27 @@
      may be results of crossing equations — so a fully blank
      equation is the acceptable fallback, solved through its
      crossings. */
+  /* Hold back CONFIG.GIVENS_REDUCTION of the found givens —
+     two displayed numbers fewer at every difficulty (Dec 1,
+     2026, at the player's request: the game felt too easy with
+     the full set showing). WHY dropping givens is always safe:
+     it can only leave MORE equations fully blank, never break
+     the one-given rule (no equation gains a given, and a result
+     is still never shown), and it can never make the board
+     unsolvable — the held-back numbers simply join the tile
+     bank like every other blank, and the generated solution
+     still completes the board. The victims are picked by the
+     same shuffled draw as everything else in generation, so a
+     seeded puzzle stays reproducible. When a (rare) template
+     yields fewer givens than the reduction, all of them are
+     held back and the puzzle starts with none showing. */
+  function reduceGivens(givens) {
+    let keys = util.shuffle(Object.keys(givens));
+    let dropCount = Math.min(CONFIG.GIVENS_REDUCTION, keys.length);
+    let reduced = {};
+    keys.forEach(function (k, index) { if (index >= dropCount) reduced[k] = true; });
+    return reduced;
+  }
   function pickBlanks(equations) {
     let membership = buildMembership(equations);
     let allKeys = Object.keys(membership);
@@ -164,12 +185,18 @@
       let givens = randomGivens(candidates, membership);
       if (!best || Object.keys(givens).length > Object.keys(best).length) best = givens;
     }
-    return best ? blanksFromGivens(allKeys, best) : null;
+    return best ? blanksFromGivens(allKeys, reduceGivens(best)) : null;
   }
 
   /* With a seed, generation runs on the seeded random source, so
-     the same seed (a Daily date) always produces the same puzzle;
-     without one it is the usual fresh random puzzle. */
+     the same seed always produces the same puzzle. That path is
+     how Daily is dealt (Dec 1, 2026): the state owner passes
+     the seed the Daily module derives from the date and this
+     site's host, so a date deals the same board on this site
+     and a different one elsewhere. The unit tests pin their
+     generation rules against the same path, with seeds of their
+     own. Practice generates WITHOUT a seed, so every opening
+     deals a fresh random puzzle. */
   function generate(difficulty, seed) {
     let difficultyConfig = DIFFICULTIES[difficulty];
     if (!difficultyConfig) return null;

@@ -4,9 +4,12 @@
    (and keeps stepping back), and the right arrow at the top
    right steps to the next month (and keeps stepping forward,
    past the current month into future months).
-   Every date in the month on show is that date's Daily puzzle:
+   Every date in the month on show is a Daily entry:
    tapping one — today (the 25th, say) or any earlier unfinished
-   day — opens the game with that date's puzzle. A date the
+   day — opens the game with that date's puzzle: the board the
+   date's seed fixes for this site (Dec 1, 2026 — the same
+   board on every opening here, a different one on another
+   site). A date the
    player has already finished is disabled and gray, and so is
    every future date, whose puzzle has not arrived yet. Finished
    dates come from MC.Daily, which keeps them across visits.

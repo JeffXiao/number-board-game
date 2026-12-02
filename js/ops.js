@@ -11,13 +11,18 @@
   const CONFIG = MC.CONFIG;
 
   /* ---------- random source ----------
-     Generation draws through one swappable source: Math.random for
-     free play, a seeded generator for the Daily puzzle, so a given
-     date always deals the same board. withRandomSource swaps it for
-     the duration of one call and always restores the previous one.
+     Generation draws through one swappable source: Math.random
+     for Practice, which deals a fresh random puzzle on every
+     opening, and a seeded generator for Daily (since Dec 1,
+     2026 the seed mixes the date with this site's host, so a
+     date deals the same board on this site and a different one
+     on another site) and for the unit tests, where the same
+     seed must deal the same board so rules can be pinned
+     exactly. withRandomSource swaps it for the duration of one
+     call and always restores the previous one.
      WHY the restore sits in a finally: if generation ever threw
      mid-deal, a seeded source left installed would silently make
-     every later "random" Practice puzzle deterministic too — the
+     every later random puzzle deterministic too — the
      same boards in the same order, forever. Restoring in finally
      means the swap cannot leak, however the call ends. */
   let randomSource = Math.random;

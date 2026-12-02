@@ -128,7 +128,11 @@
       board size and equation count on all four difficulties,
       obeys the one-given rule on every seeded puzzle (no
       result cell is ever a given, at most one given per
-      equation, and a given is always an operand), keeps every
+      equation, and a given is always an operand), shows two
+      fewer givens than the largest valid set at every
+      difficulty (Dec 1, 2026: the game felt too easy — at
+      least two equations always start with no prefilled
+      number), keeps every
       answer inside the difficulty's range with every equation
       holding, and uses only the difficulty's operations (hard
       and expert use all four). buildBoard's contract is pinned
@@ -157,15 +161,21 @@
       tiles and advances to the first blank when nothing is
       selected.
 
-   13. Daily keys and seeds — date keys round-trip through
-      keyForDate/dateForKey (leap day and year boundaries
-      included), dateForKey rejects every malformed or
-      nonexistent key, seeds are stable per date and 0 for an
-      invalid key, future/playable/done verdicts behave at
-      today, and a date's seed deals that date's puzzle
-      deterministically on medium, hard and expert. No test
-      here marks a real date done: markDone is only ever
-      called with invalid keys, which it must refuse quietly.
+   13. Daily keys and site-seeded deals — date keys round-trip
+      through keyForDate/dateForKey (leap day and year
+      boundaries included), dateForKey rejects every malformed
+      or nonexistent key, future/playable/done verdicts behave
+      at today, and a Daily board is fixed by the date AND the
+      site (Dec 1, 2026, at the player's request): the seed
+      mixes the date key with the serving host, so dealing the
+      same date twice through the real state owner — even from
+      two separate game instances, as two visits would — deals
+      the identical board, a different date deals a different
+      board, the same date dealt for a different (fake) site
+      deals a different board, and an invalid key seeds
+      nothing. Practice deals stay random. No test here marks
+      a real date done: markDone is only ever called with
+      invalid keys, which it must refuse quietly.
 
    14. Registration (pure) — the registry factory on a
       scratch storage key ("math-crossword-player-test"),
@@ -646,7 +656,9 @@
   const DAILY_KEY = "2026-11-28"; /* the pinned date, a Saturday */
 
   /* makeTestGame's fixed board, re-dealt as the pinned date's
-     Daily round (the stub deals the same board for any seed),
+     Daily round (the stub deals the same fixed board on every
+     call — a real Daily deal's date-and-site determinism is
+     pinned with the real generator in suite 13),
      with a recording onDailyWin so the tests can see the date
      being marked done */
   function makeDailyTestGame() {
@@ -1440,10 +1452,20 @@
       assertEqual(MC.Daily.dateForKey(key), null, "dateForKey(" + JSON.stringify(key) + ") is null");
     });
   });
-  test(SEC, "Daily.seedForKey is 0 for an invalid key", function () {
-    assertEqual(MC.Daily.seedForKey("not-a-date"), 0, "a non-date seeds nothing");
-    assertEqual(MC.Daily.seedForKey("2026-02-30"), 0, "a nonexistent date seeds nothing");
-    assertEqual(MC.Daily.seedForKey(""), 0, "an empty key seeds nothing");
+  test(SEC, "a Daily seed is bound to the site: the date alone cannot fix a board across sites", function () {
+    /* a Daily board is fixed by date AND site (Dec 1, 2026):
+       the seed mixes the date key with the serving host, so a
+       key a player stores or types pins nothing on its own —
+       the same key seeds a different board on a different
+       site, and a key that is not a real date seeds nothing
+       at all, so hostile stored data cannot deal a chosen
+       board or make generation run from an unchecked value */
+    assertTrue(MC.Daily.seedFor("2026-11-28", "site-one.example") !== MC.Daily.seedFor("2026-11-28", "site-two.example"),
+      "the same date seeds differently on two different sites");
+    assertEqual(MC.Daily.seedForKey("not-a-date"), null,
+      "an invalid key seeds nothing");
+    assertEqual(MC.Daily.seedForKey("2026-02-30"), null,
+      "a nonexistent date seeds nothing");
   });
   test(SEC, "an unknown language code is refused and the language is unchanged", function () {
     let before = MC.i18n.language();
@@ -1533,6 +1555,48 @@
           });
         });
       });
+    });
+  });
+  test(GEN, "two givens are held back at every difficulty: at least two equations start with no prefilled number", function () {
+    /* Dec 1, 2026: the player found the game too easy, so
+       generation holds back CONFIG.GIVENS_REDUCTION (2) of the
+       givens it found. WHY "at least two equations with no
+       given" is the exact observable of that: the found givens
+       cover disjoint equation sets (the one-given rule — no
+       equation ever has two), so each held-back given leaves
+       its equation(s) with no prefilled number at all, and two
+       held-back givens therefore leave at least two equations
+       bare. Before the reduction, the best-of-many search
+       could cover every equation on some boards. */
+    assertEqual(MC.CONFIG.GIVENS_REDUCTION, 2, "the configured reduction is two displayed numbers");
+    GEN_DIFFS.forEach(function (difficulty) {
+      GEN_SEEDS.forEach(function (seed) {
+        let puzzle = MC.Puzzle.generate(difficulty, seed);
+        assertTrue(!!puzzle, difficulty + " seed " + seed + " generated");
+        let bare = 0;
+        puzzle.eqs.forEach(function (eq) {
+          let givens = [eq.pa, eq.pb, eq.pres].filter(function (pos) { return !puzzle.blanks[keyOfPos(pos)]; });
+          if (givens.length === 0) bare++;
+        });
+        assertTrue(bare >= MC.CONFIG.GIVENS_REDUCTION,
+          difficulty + " seed " + seed + ": at least two equations have no given (found " + bare + ")");
+      });
+    });
+  });
+  test(GEN, "the held-back numbers are blanks like any other: one tile each, and the board still solves", function () {
+    /* the two numbers no longer displayed are not lost — they
+       are ordinary blanks, so the bank carries one tile per
+       blank (buildBoard's contract, re-checked here on the
+       reduced boards) and the real solver still completes
+       every reduced board */
+    GEN_DIFFS.forEach(function (difficulty) {
+      let puzzle = MC.Puzzle.generate(difficulty, 777);
+      assertTrue(!!puzzle, difficulty + " generated");
+      let board = MC.Puzzle.buildBoard(puzzle);
+      assertEqual(board.tiles.length, board.blankKeys.length,
+        difficulty + ": one tile per blank, held-back numbers included");
+      let solution = MC.Solver.findSolution({ cellMap: board.cellMap, eqs: puzzle.eqs, tiles: board.tiles });
+      assertTrue(!!solution, difficulty + ": the reduced board still has a solution");
     });
   });
   test(GEN, "every answer is in range and every equation holds on ten seeded puzzles per difficulty", function () {
@@ -2013,15 +2077,20 @@
     assertEqual(game.filledCount(), 1);
   });
 
-  /* ================= suite 13: daily keys and seeds =================
+  /* ================= suite 13: daily keys and site-seeded deals =================
      The Daily module's key arithmetic: "YYYY-MM-DD" keys in
-     local time, the numeric seed each date maps to, and the
-     future / done / playable verdicts. HARD RULE for this
+     local time, and the future / done / playable verdicts —
+     plus the Dec 1, 2026 rule for WHICH board a date deals:
+     the seed mixes the date with the site's host, so the real
+     state owner deals the same board for the same date on
+     this site (across visits and devices), a different board
+     for a different date, and a different board for the same
+     date on another site. HARD RULE for this
      suite: nothing here may mark a real date done — markDone
      is only ever called with invalid keys, which it must
      refuse quietly, so the device's real finished set is
      never changed by a test. */
-  const DLY = "Daily keys and seeds";
+  const DLY = "Daily keys and site-seeded deals";
 
   function dayKeyOffset(offsetDays) {
     let date = new Date();
@@ -2052,15 +2121,41 @@
         "dateForKey(" + JSON.stringify(key) + ") is null");
     });
   });
-  test(DLY, "seedForKey is stable per date, differs across dates, and is 0 for an invalid key", function () {
+  test(DLY, "the Daily seed mixes the date with the site: same date and site, same seed", function () {
+    /* the pure seed form, against fixed fake site names: the
+       two halves of the Dec 1, 2026 rule — a date's board is
+       fixed by the date AND the site it is played on */
+    let seed = MC.Daily.seedFor("2026-11-28", "site-one.example");
+    assertTrue(typeof seed === "number" && isFinite(seed), "a real date on a named site seeds a number");
+    assertEqual(MC.Daily.seedFor("2026-11-28", "site-one.example"), seed,
+      "the same date on the same site seeds the same number again");
+    assertEqual(MC.Daily.seedForKey("2026-11-28"), MC.Daily.seedFor("2026-11-28", MC.Daily.siteKey()),
+      "seedForKey is seedFor with this page's own site filled in");
     assertEqual(MC.Daily.seedForKey("2026-11-28"), MC.Daily.seedForKey("2026-11-28"),
-      "the same date seeds the same puzzle");
-    assertTrue(MC.Daily.seedForKey("2026-11-28") !== MC.Daily.seedForKey("2026-11-27"),
-      "neighbouring dates seed differently");
-    assertTrue(MC.Daily.seedForKey("2026-11-28") !== MC.Daily.seedForKey("2027-11-28"),
-      "the same month and day in another year seeds differently");
-    assertEqual(MC.Daily.seedForKey("not-a-date"), 0, "an invalid key seeds 0");
-    assertEqual(MC.Daily.seedForKey("2026-02-30"), 0, "a nonexistent date seeds 0");
+      "seedForKey is stable across calls, so two visits deal alike");
+  });
+  test(DLY, "a different site or a different date seeds a different number", function () {
+    /* every pair below must differ: same date, two sites;
+       same site, neighbouring and distant dates. A collision
+       in any pair would mean two boards the player expects to
+       be different could come out the same */
+    ["2026-11-28", "2026-11-29", "2026-12-01", "2027-01-01", "2028-02-29"].forEach(function (key) {
+      assertTrue(MC.Daily.seedFor(key, "site-one.example") !== MC.Daily.seedFor(key, "site-two.example"),
+        key + " seeds differently on site-two.example than on site-one.example");
+    });
+    assertTrue(MC.Daily.seedFor("2026-11-28", "site-one.example") !== MC.Daily.seedFor("2026-11-29", "site-one.example"),
+      "the next date seeds a different number on the same site");
+    assertTrue(MC.Daily.seedFor("2026-11-28", "site-one.example") !== MC.Daily.seedFor("2027-11-28", "site-one.example"),
+      "the same day a year later seeds a different number");
+    assertTrue(MC.Daily.seedFor("2026-11-28", "site-one.example") !== MC.Daily.seedFor("2026-11-28", ""),
+      "a named site seeds differently from a local file's empty site key");
+  });
+  test(DLY, "a key that is not a real date seeds nothing", function () {
+    assertEqual(MC.Daily.seedForKey("not-a-date"), null, "a garbage key seeds nothing");
+    assertEqual(MC.Daily.seedForKey("2026-02-30"), null, "a nonexistent date seeds nothing");
+    assertEqual(MC.Daily.seedForKey(""), null, "an empty key seeds nothing");
+    assertEqual(MC.Daily.seedFor("2026-02-30", "site-one.example"), null,
+      "the pure form refuses a nonexistent date too, on any site");
   });
   test(DLY, "isFutureKey is false for yesterday and today and true for tomorrow", function () {
     assertFalse(MC.Daily.isFutureKey(dayKeyOffset(-1)), "yesterday is not future");
@@ -2088,20 +2183,115 @@
     assertFalse(threw, "markDone refuses invalid keys without throwing");
     assertFalse(MC.Daily.isDone("not-a-date"), "nothing was marked done");
   });
-  test(DLY, "a date's seed deals that date's puzzle deterministically, and different dates differ", function () {
-    ["medium", "hard", "expert"].forEach(function (difficulty) {
-      let seed = MC.Daily.seedForKey("2026-11-28");
-      let first = MC.Puzzle.generate(difficulty, seed);
-      let second = MC.Puzzle.generate(difficulty, seed);
-      assertTrue(!!first && !!second, difficulty + " dealt the date's puzzle");
-      assertDeepEqual(second.eqs, first.eqs, difficulty + ": same equations for the date");
-      assertDeepEqual(second.values, first.values, difficulty + ": same values for the date");
-      assertDeepEqual(second.blanks, first.blanks, difficulty + ": same blanks for the date");
+  /* a real game (the real Puzzle and Solver modules, silent
+     audio) dealt as a Daily round for the pinned date, wired
+     exactly as main.js wires the live game — the Daily seed
+     lookup included. Passing a fake site name deals that
+     site's boards instead of this page's, through the same
+     seedFor the live lookup uses. The board's signature is
+     every number cell's answer and blank flag, in key order —
+     two deals with the same signature are the same board */
+  function makeRealDailyGame(site) {
+    let game = MC.createGame({
+      puzzle: MC.Puzzle,
+      solver: MC.Solver,
+      audio: { playChip: function () {}, playWin: function () {} },
+      translate: MC.i18n.translate,
+      onDailyWin: null,
+      dailySeedForKey: site ?
+        function (key) { return MC.Daily.seedFor(key, site); } :
+        function (key) { return MC.Daily.seedForKey(key); }
     });
-    let nov28 = MC.Puzzle.generate("medium", MC.Daily.seedForKey("2026-11-28"));
-    let nov27 = MC.Puzzle.generate("medium", MC.Daily.seedForKey("2026-11-27"));
-    assertTrue(JSON.stringify(nov28) !== JSON.stringify(nov27),
-      "different dates deal different boards");
+    game.setListener(function () {});
+    return game;
+  }
+  function boardSignatureOf(game) {
+    let cellMap = game.state().cellMap;
+    return Object.keys(cellMap).sort().map(function (k) {
+      let cell = cellMap[k];
+      return cell.type === "num" ? k + "=" + cell.answer + (cell.blank ? "?" : "!") : k + ":" + cell.type;
+    }).join("|");
+  }
+  test(DLY, "opening the same Daily date again deals the same board — across visits too", function () {
+    /* the same date dealt repeatedly through the real state
+       owner, and again from a SECOND game instance — a new
+       instance is what a later visit (or another device
+       opening this same site) amounts to, so identical
+       signatures across instances pin "same date, same site,
+       same board" exactly, with no randomness to hide behind */
+    let first = makeRealDailyGame();
+    first.newGame("medium", "2026-11-28");
+    assertTrue(first.hasState(), "the first deal started a round");
+    assertEqual(first.dailyKey(), "2026-11-28",
+      "the deal still carries the date key, so a win would mark that day finished");
+    let signature = boardSignatureOf(first);
+    first.newGame("medium", "2026-11-28");
+    assertEqual(boardSignatureOf(first), signature,
+      "reopening 2026-11-28 in the same visit deals the identical board");
+    let secondVisit = makeRealDailyGame();
+    secondVisit.newGame("medium", "2026-11-28");
+    assertEqual(boardSignatureOf(secondVisit), signature,
+      "a fresh game instance deals the identical board for 2026-11-28");
+  });
+  test(DLY, "a different date deals a different board on the same site", function () {
+    let game = makeRealDailyGame();
+    game.newGame("medium", "2026-11-28");
+    let signature = boardSignatureOf(game);
+    game.newGame("medium", "2026-11-29");
+    assertTrue(boardSignatureOf(game) !== signature,
+      "2026-11-29 does not deal 2026-11-28's board");
+  });
+  test(DLY, "the same date deals a different board on another site", function () {
+    /* the player's exact ask: web site 1 and web site 2 must
+       differ for the same date. Two games whose seed lookups
+       are bound to two different fake sites, one pinned date */
+    let siteOne = makeRealDailyGame("site-one.example");
+    siteOne.newGame("medium", "2026-11-28");
+    let siteTwo = makeRealDailyGame("site-two.example");
+    siteTwo.newGame("medium", "2026-11-28");
+    assertTrue(boardSignatureOf(siteOne) !== boardSignatureOf(siteTwo),
+      "2026-11-28 on site-two.example is not 2026-11-28 on site-one.example");
+    /* and each fake site is stable for itself, like the real one */
+    let siteOneAgain = makeRealDailyGame("site-one.example");
+    siteOneAgain.newGame("medium", "2026-11-28");
+    assertEqual(boardSignatureOf(siteOneAgain), boardSignatureOf(siteOne),
+      "site-one.example deals its own 2026-11-28 board again");
+  });
+  test(DLY, "a Practice deal stays random: repeated deals differ", function () {
+    /* only Daily is seeded: a practice round (no daily key)
+       still draws from fresh-random generation, so five deals
+       are not all the same board (the chance of five
+       independent random medium boards coinciding is
+       negligible, so "not all identical" is the exact,
+       non-flaky form of "random" to pin) */
+    let game = makeRealDailyGame();
+    let signatures = {};
+    let distinct = 0;
+    for (let i = 0; i < 5; i++) {
+      game.newGame("medium");
+      assertEqual(game.dailyKey(), null, "a practice deal carries no date key");
+      let signature = boardSignatureOf(game);
+      if (!signatures[signature]) { signatures[signature] = true; distinct++; }
+    }
+    assertTrue(distinct > 1,
+      "five practice deals dealt more than one distinct board (found " + distinct + ")");
+  });
+  test(DLY, "Try again still restarts the same Daily arrangement", function () {
+    /* a retry keeps the arrangement in hand, never a re-deal:
+       a player who lost a Daily round and taps Try again
+       retries the board they just played — restartSame never
+       re-deals, for Daily exactly as for Practice (suite 2
+       pins the same rule on the fixed board). A fresh opening
+       of the date would land on this same board anyway, since
+       the date and this site fix it — the retry simply does
+       not depend on that */
+    let game = makeRealDailyGame();
+    game.newGame("medium", "2026-11-28");
+    let before = boardSignatureOf(game);
+    game.restartSame();
+    assertEqual(boardSignatureOf(game), before,
+      "restarting the Daily round kept the same board");
+    assertEqual(game.dailyKey(), "2026-11-28", "the retried round still belongs to the same date");
   });
 
   /* ================= suite 14: registration (pure) =================

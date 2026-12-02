@@ -18,8 +18,13 @@
     let Solver = dependencies.solver;
     let audio = dependencies.audio;
     let translate = dependencies.translate;
-    let Daily = MC.Daily || null;
     let onDailyWin = dependencies.onDailyWin || null;
+    /* the Daily seed lookup (date key -> seed, or null when the
+       key seeds nothing), injected like the other dependencies
+       so the tests can deal Daily rounds against fixed fake
+       sites: main.js wires it to MC.Daily.seedForKey, which
+       mixes the date with the host this page was served from */
+    let dailySeedForKey = dependencies.dailySeedForKey || null;
 
     let state = null;       /* the one private state object */
     let confirmOpen = false;
@@ -64,16 +69,37 @@
         paused: false, over: false, timerId: null
       };
     }
-    /* With a dailyKey the puzzle is the date's seeded one — the
-       same board every time that date is opened; without one it
-       is a fresh random puzzle and any daily round is left behind. */
+    /* A Practice round is a fresh random puzzle. A Daily round
+       is dealt from the date's seed (Dec 1, 2026, at the
+       player's request): the seed mixes the date with the site
+       this page was served from, so opening the same date again
+       on this site deals the same board — every visit, every
+       device — while another site deals that date a different
+       board, and a new date deals a new one here. The dailyKey
+       still also tags the round with its calendar date, so a
+       win can mark that date finished. WHY the seed is looked
+       up here, at deal time, and not stored on the round: the
+       difficulty buttons re-deal a Daily round at a new
+       difficulty through this same function, and looking the
+       seed up from the key each time keeps every difficulty of
+       a date reproducible from the one seed, with nothing extra
+       to keep in step. A key the Daily module refuses to seed
+       (not a real date) yields null and the round deals random,
+       like Practice — unreachable in play, where only playable
+       keys are dealt, but a safe degradation, never a throw. */
     function newGame(difficulty, dailyKey) {
-      let seed = dailyKey && Daily ? Daily.seedForKey(dailyKey) : null;
+      let seed = null;
+      if (dailyKey && dailySeedForKey) {
+        let found = dailySeedForKey(dailyKey);
+        if (typeof found === "number" && isFinite(found)) seed = found;
+      }
       let puzzle = Puzzle.generate(difficulty, seed);
-      if (!puzzle) puzzle = Puzzle.generate(difficulty, seed); // generation is randomized; a second pass virtually always succeeds
+      if (!puzzle) puzzle = Puzzle.generate(difficulty, seed); // a second pass virtually always succeeds; on a seeded deal it replays the same attempts, so a Daily board can never quietly turn random
       /* WHY the bail-out: generation depends only on the validated
-         difficulty and the validated date seed — never on hostile
-         stored data — and each attempt already runs hundreds of
+         difficulty and the Daily module's seed — never on hostile
+         stored data (a daily key is validated by the Daily module
+         before it reaches here, and the seed it yields is a plain
+         number) — and each attempt already runs hundreds of
          internal tries, so a double failure is practically
          impossible. But if it ever happened, building a board from
          a null puzzle would throw and leave the page broken; the
@@ -101,12 +127,14 @@
     /* WHY the same arrangement, never a re-deal: "Try again"
        means retry THIS puzzle — the player has seen its givens
        and crossings and wants another attempt at the board they
-       just failed, not a new unknown one. Re-dealing would also
-       be wrong for a Daily round, whose board is that date's
-       seeded board by definition. So only the play state resets
-       (placements, mistakes, hints, time); the puzzle, its
-       givens and its tile set are exactly the ones the round
-       started with. */
+       just failed, not a new unknown one. A fresh OPENING of
+       the date re-deals through newGame and lands on this same
+       board again anyway — a Daily board is fixed by its date
+       and this site — but the retry never depends on that: it
+       keeps the arrangement in hand. So
+       only the play state resets (placements, mistakes, hints,
+       time); the puzzle, its givens and its tile set are
+       exactly the ones the round started with. */
     function restartSame() {
       if (!state) return;
       clearBoardCells();

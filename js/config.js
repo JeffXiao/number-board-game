@@ -23,7 +23,10 @@
     LANG_STORAGE_KEY: "math-crossword-lang",
     DEFAULT_LANG: "en",
 
-    /* daily puzzles: one seeded puzzle per calendar date; the
+    /* daily puzzles: one calendar entry per date, dealt from a
+       seed that mixes the date with this site's host (Dec 1,
+       2026) — the same board for a date on this site, a
+       different board for that date on another site; the
        finished dates persist alongside the language choice */
     DAILY_STORAGE_KEY: "math-crossword-daily-done",
     DAILY_DIFFICULTY: "medium",
@@ -53,6 +56,13 @@
     /* generation */
     GENERATION_ATTEMPTS: 300,
     GIVENS_ATTEMPTS: 200,
+    /* how many fewer prefilled numbers (givens) every puzzle
+       shows than the largest valid set generation found — at
+       every difficulty (Dec 1, 2026, at the player's request:
+       with the full set the game felt too easy, so two of the
+       displayed numbers are held back and become blanks the
+       player must work out, with their tiles in the bank) */
+    GIVENS_REDUCTION: 2,
     EQUATION_TRIES: 30,
     EQUATION_SPAN: 5,
     OPERAND_MIN: 1,
