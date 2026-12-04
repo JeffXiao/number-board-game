@@ -24,8 +24,9 @@
    completed, its Continue button names the previous
    unpracticed date (MC.setCalendarTarget, fed by
    MC.Daily.previousUnfinishedKey in main.js); a plain opening
-   — the menu's Daily card — finds the next date to play on
-   its own. Either way the opening lands on that date's month
+   — the menu's Daily card, which lands here once today is
+   finished (an unfinished today is dealt straight from the
+   card instead) — finds the next date to play on its own. Either way the opening lands on that date's month
    with its cell highlighted, ready for the player's next tap.
    The date the player chooses — by tapping a day cell — is
    kept the same way for the whole visit: its cell stays
@@ -351,10 +352,12 @@ button.cal-day.done { background: var(--line); border-color: transparent; }
         finished, the nearest earlier unfinished day before
         today. It lands on that date's month and highlights
         it the same "suggested" way. This is what a plain
-        opening — tapping the menu's Daily card — does, so
-        the next day to play is offered without the player
-        hunting for it, and exactly one date is ever
-        highlighted: never today and an earlier day at once.
+        opening does — the menu's Daily card lands here once
+        today is finished, while today is unfinished the card
+        deals today's game directly — so the next day to play
+        is offered without the player hunting for it, and
+        exactly one date is ever highlighted: never today and
+        an earlier day at once.
      4. Failing all that — today finished and every earlier
         day finished too, or a chosen date that is finished
         with nothing left to suggest — the chosen date's

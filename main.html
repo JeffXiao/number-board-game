@@ -111,6 +111,7 @@
 
     <script src="js/config.js"></script>
     <script src="js/i18n.js"></script>
+    <script src="js/daily.js"></script>
     <script src="js/player.js"></script>
     <script src="js/audio.js"></script>
     <!-- Landing wiring (the menu page's own script): the shared
@@ -238,6 +239,7 @@
         if (!destination) return;
         if (destination.type === "calendar") global.location.href = "calendar.html";
         else if (destination.type === "practice") global.location.href = "game.html";
+        else if (destination.type === "daily") global.location.href = "game.html?daily=" + destination.key;
       }
       function cancelRegister() {
         pendingDestination = null;
@@ -292,9 +294,28 @@
          an unregistered tap opens the register popup instead of
          following the card's link, and saving a name continues
          on to the calendar / game page */
+      /* where the Daily card leads (mirrors main.js, Dec 4):
+         straight to today's game while today is still
+         unfinished, and to the calendar only once today is
+         finished. The card's href stays calendar.html — the
+         plain link target, and the one a calendar destination
+         follows; this handler routes the tap itself, and a
+         daily destination goes to game.html?daily= so the
+         game page deals that date. */
+      function dailyCardDestination() {
+        var todayK = (MC.Daily ? MC.Daily.todayKey() : null);
+        if (todayK && MC.Daily.isPlayable(todayK)) return { type: "daily", key: todayK };
+        return { type: "calendar" };
+      }
       var dailyCard = element("menuDailyCard");
       if (dailyCard) dailyCard.addEventListener("click", function (event) {
-        if (requireRegistration({ type: "calendar" })) event.preventDefault();
+        var destination = dailyCardDestination();
+        if (requireRegistration(destination)) { event.preventDefault(); return; }
+        if (destination.type === "daily") {
+          event.preventDefault();
+          global.location.href = "game.html?daily=" + destination.key;
+        }
+        /* a calendar destination simply follows the card's href */
       });
       var mainCard = element("menuMainCard");
       if (mainCard) mainCard.addEventListener("click", function (event) {

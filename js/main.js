@@ -518,12 +518,43 @@
     if (MC.requireRegistration({ type: "practice" })) { event.preventDefault(); return; }
     MC.playPractice();
   });
-  /* the Daily card is gated the same way: an unregistered tap
-     opens the register popup instead of the calendar, and
-     saving a name continues on to the calendar */
+  /* ---------- where the Daily card leads ----------
+     Tapping Daily goes straight to today's game while today
+     is still unfinished — the player asked for today's puzzle,
+     not for a month of dates to pick from first. Only once
+     today is finished does the card open the calendar, where
+     the earlier unfinished days wait (the calendar itself
+     points at the nearest one — MC.Daily.nextDateToPlay).
+     dailyCardDestination names the tap's target in the same
+     destination shape the registration gate holds: a "daily"
+     destination carrying today's key, or the "calendar". The
+     card's href stays "#/calendar" — the plain link target,
+     and the one a calendar destination follows; this handler
+     is what routes the tap itself. */
+  function dailyCardDestination() {
+    let todayK = MC.Daily ? MC.Daily.todayKey() : null;
+    if (todayK && MC.Daily.isPlayable(todayK)) return { type: "daily", key: todayK };
+    return { type: "calendar" };
+  }
+  /* exposed for the unit tests (assets/js/tests.js), which pin
+     the choice against the device's real finished set — the
+     same pattern as MC.RegistrationGate above */
+  MC.DailyCard = Object.freeze({ destination: dailyCardDestination });
   let dailyCard = document.querySelector('.menu-card[href="#/calendar"]');
   if (dailyCard) dailyCard.addEventListener("click", function (event) {
-    if (MC.requireRegistration({ type: "calendar" })) event.preventDefault();
+    let destination = dailyCardDestination();
+    /* unregistered: the register popup gates the tap — no
+       name, no game — and the destination waits behind it, so
+       saving a name carries on to the very place the tap was
+       headed (proceedToDestination) */
+    if (MC.requireRegistration(destination)) { event.preventDefault(); return; }
+    if (destination.type === "daily") {
+      /* today's game, dealt directly: the card's calendar
+         href is not followed */
+      event.preventDefault();
+      MC.playDaily(destination.key);
+    }
+    /* a calendar destination simply follows the card's href */
   });
 
   /* ---------- start ----------

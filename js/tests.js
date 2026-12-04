@@ -254,6 +254,21 @@
       off, or where no AudioContext exists at all. The
       original on/off state is restored after every test.
 
+   22. Daily card goes straight to today's game — tapping
+      the menu's Daily card deals today's puzzle directly
+      while today is still unfinished, and opens the calendar
+      only once today is finished (Dec 4, 2026, at the
+      player's request — the same rule the Sudoku game
+      follows). The choice is main.js's MC.DailyCard.
+      destination, in the registration gate's destination
+      shape; the tests derive the expectation from the
+      device's real finished set, so they pin the choice in
+      whatever state the device is in. The card click itself
+      is deliberately NOT exercised on a registered device:
+      following it would navigate the tests view away mid-run
+      (the unregistered click, which the gate blocks safely,
+      is pinned in suite 5).
+
    The suites run in the page: open #/tests directly — there
    is no link to it on the landing page. MC.runUnitTests is
    also exposed so the same suites can be driven headlessly;
@@ -813,16 +828,26 @@
     if (overlay) assertFalse(overlay.classList.contains("show"), "the register popup stayed closed");
     assertEqual(gate().pendingDestination(), null, "no destination is left waiting");
   });
-  test(REG, "an unregistered tap on Daily opens Register instead of the calendar", function () {
+  test(REG, "an unregistered tap on Daily opens Register instead of entering", function () {
     if (gate().isRegistered()) return; /* registered devices take the branch above */
     let card = menuCard("#/calendar");
     let overlay = registerOverlayEl();
     if (!card || !overlay || typeof card.click !== "function") return; /* headless stub: no menu markup */
+    /* the tap's destination is the Daily card's own choice
+       (suite 22 pins it): today's game while today is
+       unfinished, the calendar once today is done — either
+       way it waits behind the popup, and the tap itself
+       navigates nowhere */
+    let expected = MC.DailyCard.destination();
     card.click();
     assertTrue(overlay.classList.contains("show"), "the register popup opened");
     assertTrue(global.location.hash !== "#/calendar", "the tap did not navigate to the calendar");
+    assertTrue(global.location.hash !== "#/game", "the tap did not navigate to the game");
     let pending = gate().pendingDestination();
-    assertTrue(!!pending && pending.type === "calendar", "Daily waits as the pending destination");
+    assertTrue(!!pending && pending.type === expected.type, "the Daily tap's destination waits as the pending destination");
+    if (expected.type === "daily") {
+      assertEqual(pending.key, expected.key, "today's date waits with the destination");
+    }
     cancelPopup();
     assertFalse(overlay.classList.contains("show"), "cancel closes the popup");
     assertEqual(gate().pendingDestination(), null, "cancel drops the waiting destination");
@@ -1121,16 +1146,17 @@
   });
 
   /* ================= suite 8: Daily button highlights the next date to play =================
-     Tapping the menu's Daily card is a plain calendar opening
-     (nav.js calls MC.showCalendar, nothing names a target):
-     the calendar must itself highlight the one next date to
-     play — today itself while today is not done, and only
-     once today is done the nearest earlier unfinished day —
-     on that date's month, ringed and tappable. The expectation
-     is derived from the device's real finished set through the
-     same choice the calendar uses (MC.Daily.nextDateToPlay),
-     so the tests pin the wiring in whatever state the device
-     is in. */
+     A plain calendar opening (nav.js calls MC.showCalendar,
+     nothing names a target) — where the menu's Daily card
+     lands once today is finished, an unfinished today going
+     straight to its game instead (suite 22) — must itself
+     highlight the one next date to play — today itself while
+     today is not done, and only once today is done the
+     nearest earlier unfinished day — on that date's month,
+     ringed and tappable. The expectation is derived from the
+     device's real finished set through the same choice the
+     calendar uses (MC.Daily.nextDateToPlay), so the tests pin
+     the wiring in whatever state the device is in. */
   const AUTO = "Daily button highlights the next date to play";
 
   function plainSuggestion() {
@@ -3154,6 +3180,59 @@
       }
     } finally { restoreAudioState(before); }
     assertEqual(MC.audio.isEnabled(), before, "the original state was restored");
+  });
+
+  /* ================= suite 22: Daily card goes straight to today's game =================
+     Tapping the menu's Daily card deals today's puzzle
+     directly while today is still unfinished; only once
+     today is finished does the card open the calendar, where
+     the earlier unfinished days wait. The choice is
+     MC.DailyCard.destination in main.js, expressed in the
+     registration gate's destination shape, so an unregistered
+     tap holds the same target behind the register popup
+     (suite 5 pins that hand-off). The expectation here is
+     derived from the device's real finished set — the same
+     branching the calendar suites use — so the tests pin the
+     choice whether or not today is already done here. */
+  const DAILY1ST = "Daily card goes straight to today's game";
+
+  test(DAILY1ST, "the Daily card's destination choice exists", function () {
+    assertTrue(!!MC.DailyCard, "MC.DailyCard is exposed by main.js");
+    assertEqual(typeof MC.DailyCard.destination, "function", "the choice can be asked");
+  });
+  test(DAILY1ST, "an unfinished today is the destination: today's game, not the calendar", function () {
+    if (MC.Daily.isDone(MC.Daily.todayKey())) return; /* today finished here: the next test pins that branch */
+    let destination = MC.DailyCard.destination();
+    assertEqual(destination.type, "daily", "the tap goes to a Daily game");
+    assertEqual(destination.key, MC.Daily.todayKey(), "the game is today's");
+    assertTrue(MC.Daily.isPlayable(destination.key), "today's game can actually be dealt");
+  });
+  test(DAILY1ST, "a finished today sends the card to the calendar instead", function () {
+    if (!MC.Daily.isDone(MC.Daily.todayKey())) return; /* today unfinished here: the branch above pins it */
+    let destination = MC.DailyCard.destination();
+    assertEqual(destination.type, "calendar", "the tap opens the calendar");
+    assertEqual(destination.key, undefined, "no date is dealt from the card");
+  });
+  test(DAILY1ST, "the choice agrees with the calendar's own next date to play", function () {
+    /* one rule seen from both sides: the card deals today
+       exactly when the calendar's next date to play IS today;
+       once that choice moves to an earlier day (or runs out),
+       the card opens the calendar that points at it */
+    let destination = MC.DailyCard.destination();
+    let nextToPlay = MC.Daily.nextDateToPlay();
+    if (nextToPlay === MC.Daily.todayKey()) {
+      assertEqual(destination.type, "daily", "today is next to play, so the card deals it");
+      assertEqual(destination.key, nextToPlay, "the dealt date is the next date to play");
+    } else {
+      assertEqual(destination.type, "calendar", "an earlier day is next to play, so the card opens the calendar");
+    }
+  });
+  test(DAILY1ST, "the Daily card is still the calendar link, so a calendar destination follows its href", function () {
+    let card = typeof document.querySelector === "function"
+      ? document.querySelector('.menu-card[href="#/calendar"]') : null;
+    if (!card) return; /* headless stub: no menu markup */
+    assertEqual(card.getAttribute("href"), "#/calendar",
+      "the card's own link still names the calendar — the routing lives in its click handler");
   });
 
   /* ================= rendering the results ================= */
