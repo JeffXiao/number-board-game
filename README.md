@@ -2,6 +2,8 @@
 
 A crossword-style arithmetic puzzle game. Fill the grid with numbers so every horizontal and vertical equation holds.
 
+Live site: https://jeffxiao.github.io/number-board-game/
+
 Open `index.html` in a browser to play — no build step, no server needed.
 
 ## How to play
